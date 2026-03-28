@@ -1,0 +1,16 @@
+# MacOS
+.DS_Store
+
+# Backend Specific
+backend/venv/
+backend/__pycache__/
+backend/*.pyc
+backend/.env
+
+# AI Assistant Brain
+brain/
+.gemini/
+
+# General
+coverage/
+*.log
