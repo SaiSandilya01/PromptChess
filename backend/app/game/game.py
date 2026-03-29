@@ -75,6 +75,7 @@ class Game:
                 self._start_playing()
                 break
             await asyncio.sleep(1)
+            await self.broadcast()
             
     def submit_prompt(self, player_id: str, prompt: str):
         if self.state != GameState.PROMPTING:
