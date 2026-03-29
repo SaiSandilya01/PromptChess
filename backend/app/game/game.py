@@ -1,12 +1,14 @@
 import asyncio
 import chess
+import chess.engine
 import time
 import uuid
-from typing import Callable, Optional
+from typing import Callable, Optional, List
 
 from .state import GameState, GamePhase, PlayerColor, PlayerState, GamePublicState
 from .rules import LegalMoveStore
 from app.llm.gemini_selector import GeminiMoveSelector
+from .pgn_helper import parse_pgn_moves
 
 class Game:
     def __init__(self, broadcast_callback: Callable):
@@ -28,6 +30,23 @@ class Game:
         self._loop_task: Optional[asyncio.Task] = None
         self.end_reason: Optional[str] = None
         self.pgn_headers = {}
+        
+        self.evaluation = 0.0
+        self.pgn_moves: List[str] = []
+        self.current_move_index = 0
+        
+        # Initialize Stockfish engine (Async)
+        self.engine = None
+        asyncio.create_task(self._init_engine())
+
+    async def _init_engine(self):
+        try:
+            # For async, we use popen_uci with await
+            _, engine = await chess.engine.popen_uci("/opt/homebrew/bin/stockfish")
+            self.engine = engine
+        except Exception as e:
+            print(f"Error starting Stockfish: {e}")
+            self.engine = None
         
     def add_player(self, player_id: str) -> Optional[PlayerColor]:
         if not self.white_player:
@@ -73,7 +92,7 @@ class Game:
             asyncio.create_task(self.broadcast())
             
     def _start_playing(self):
-        if self.state != GameState.PROMPTING:
+        if self.state == GameState.PLAYING or self.state == GameState.FINISHED:
             return
         self.state = GameState.PLAYING
         self._loop_task = asyncio.create_task(self._play_loop())
@@ -100,12 +119,24 @@ class Game:
             current_player = self.white_player if current_turn == PlayerColor.WHITE else self.black_player
             prompt_strategy = current_player.prompt if current_player else ""
             
-            valid_moves = self.legal_moves_store.get_moves_list()
-            move_uci = await self._llm_selector.select_move(
-                self.board.fen(), 
-                valid_moves, 
-                prompt_strategy
-            )
+            # --- Move Selection Logic ---
+            if self.pgn_moves and self.current_move_index < len(self.pgn_moves):
+                move_uci = self.pgn_moves[self.current_move_index]
+                self.current_move_index += 1
+            else:
+                try:
+                    move_uci = await self._llm_selector.select_move(
+                        self.board, 
+                        prompt_strategy
+                    )
+                except ValueError as e:
+                    self.state = GameState.FINISHED
+                    if str(e) == "RATE_LIMIT":
+                        self.end_reason = "API Rate Limit Hit. Game aborted."
+                    else:
+                        self.end_reason = str(e)
+                    await self.broadcast()
+                    return
             
             try:
                 move = chess.Move.from_uci(move_uci)
@@ -113,14 +144,44 @@ class Game:
                     self.board.push(move)
                     self.legal_moves_store.update_moves(self.board)
                 else:
+                    # Fallback to a legal move if PGN somehow fails or is invalid
                     move = next(iter(self.board.legal_moves))
                     self.board.push(move)
                     self.legal_moves_store.update_moves(self.board)
             except Exception as e:
                 print(f"Error applying move {move_uci}: {e}")
-                
+            
+            # Update Evaluation
+            await self._evaluate()
+            
             await self.broadcast()
             await asyncio.sleep(2) # Sleep for a bit so frontend can animate
+        
+    async def _evaluate(self):
+        """Update the board evaluation using Stockfish."""
+        if not self.engine or self.board.is_game_over():
+            return
+            
+        try:
+            # With async engine, this is an awaitable call
+            info = await self.engine.analyse(self.board, chess.engine.Limit(time=0.1))
+            score = info["score"].white()
+            
+            if score.is_mate():
+                # Mate score: mate in X moves (represented as a high/low number)
+                self.evaluation = 10.0 if score.mate() > 0 else -10.0
+            else:
+                # Centipawn score: convert to float in pawns unit
+                cp = score.score()
+                # Normalize evaluation between -10 and 10 for the UI
+                self.evaluation = max(-10.0, min(10.0, cp / 100.0))
+        except Exception as e:
+            print(f"Evaluation error: {e}")
+            
+    def set_pgn(self, pgn_str: str):
+        """Pre-load a sequence of moves for simulation."""
+        self.pgn_moves = parse_pgn_moves(pgn_str)
+        self.current_move_index = 0
 
     def _get_player(self, player_id: str) -> Optional[PlayerState]:
         if self.white_player and self.white_player.id == player_id:
@@ -146,6 +207,7 @@ class Game:
             white_player=self.white_player,
             black_player=self.black_player,
             last_move=last_move,
+            evaluation=self.evaluation,
             end_reason=self.end_reason,
             valid_moves=self.legal_moves_store.get_moves_list()
         )

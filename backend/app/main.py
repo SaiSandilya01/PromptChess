@@ -46,6 +46,13 @@ async def websocket_game(websocket: WebSocket, game_id: str, client_id: str):
                 prompt = event.get("payload", {}).get("prompt", "")
                 game.submit_prompt(client_id, prompt)
                 
+            elif event.get("type") == "start_simulation":
+                pgn = event.get("payload", {}).get("pgn", "")
+                if pgn:
+                    game.set_pgn(pgn)
+                    # Force start playing if we were in prompt phase
+                    game._start_playing()
+                
     except WebSocketDisconnect:
         manager.disconnect(websocket, game_id)
         if game.state != GameState.FINISHED:

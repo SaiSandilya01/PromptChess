@@ -38,5 +38,6 @@ class GamePublicState(BaseModel):
     white_player: Optional[PlayerState] = None
     black_player: Optional[PlayerState] = None
     last_move: Optional[str] = None
+    evaluation: Optional[float] = 0.0
     end_reason: Optional[str] = None
     valid_moves: List[str] = []

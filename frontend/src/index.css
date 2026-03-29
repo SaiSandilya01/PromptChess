@@ -102,12 +102,61 @@ body {
 
 .board-container {
   flex: 1;
-  max-width: 600px;
+  max-width: 650px;
   background: var(--glass-bg);
   padding: 1rem;
   border-radius: 12px;
   border: 1px solid var(--glass-border);
   box-shadow: 0 20px 40px -10px rgba(0,0,0,0.5);
+  display: flex;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.eval-bar-container {
+  width: 30px;
+  background: #403d39;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  min-height: 400px;
+}
+
+.eval-bar-fill {
+  width: 100%;
+  transition: height 0.5s ease-in-out;
+}
+
+.eval-bar-black {
+  background: #262421;
+}
+
+.eval-bar-white {
+  background: #ffffff;
+  flex-grow: 1;
+}
+
+.eval-score-text {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.eval-score-white {
+  bottom: 8px;
+  color: #262421;
+}
+
+.eval-score-black {
+  top: 8px;
+  color: #ffffff;
 }
 
 .sidebar {

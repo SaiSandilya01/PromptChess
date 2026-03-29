@@ -6,8 +6,10 @@ import { Chess } from 'chess.js';
 import './index.css';
 
 export default function App() {
-  const { findMatch, gameState, myColor, status, submitPrompt, clientId } = useGameWebSocket();
+  const { findMatch, gameState, myColor, status, submitPrompt, startSimulation, clientId } = useGameWebSocket();
   const [promptInput, setPromptInput] = useState('');
+  
+  const TEST_PGN = `1. e4 c5 2. c3 d5 3. exd5 Qxd5 4. d4 Nf6 5. Nf3 Bg4 6. Be2 e6 7. h3 Bh5 8. O-O Nc6 9. Be3 cxd4 10. cxd4 Bb4 11. a3 Ba5 12. Nc3 Qd6 13. Nb5 Qe7 14. Ne5 Bxe2 15. Qxe2 O-O 16. Rac1 Rac8 17. Bg5 Bb6 18. Bxf6 gxf6 19. Nc4 Rfd8 20. Nxb6 axb6 21. Rfd1 f5 22. Qe3 Qf6 23. d5 Rxd5 24. Rxd5 exd5 25. b3 Kh8 26. Qxb6 Rg8 27. Qc5 d4 28. Nd6 f4 29. Nxb7 Ne5 30. Qd5 f3 31. g3 Nd3 32. Rc7 Re8 33. Nd6 Re1+ 34. Kh2 Nxf2 35. Nxf7+ Kg7 36. Ng5+ Kh6 37. Rxh7+ 1-0`;
   
   if (status === 'idle') {
     return (
@@ -69,17 +71,50 @@ export default function App() {
     a.click();
   };
 
+  const EvalBar = ({ score }: { score: number }) => {
+    // Clamp score between -10 and 10
+    const clampedScore = Math.max(-10, Math.min(10, score));
+    // Calculate percentage for black part (inverse of score)
+    // 10 score -> 0% black
+    // -10 score -> 100% black
+    // 0 score -> 50% black
+    const blackPercent = 50 - (clampedScore * 5);
+    
+    return (
+      <div className="eval-bar-container">
+        <div 
+          className="eval-bar-fill eval-bar-black" 
+          style={{ height: `${blackPercent}%` }} 
+        />
+        <div className="eval-bar-fill eval-bar-white" />
+        
+        {clampedScore >= 0 ? (
+          <div className="eval-score-text eval-score-white">
+            {clampedScore === 0 ? '0.0' : `+${clampedScore.toFixed(1)}`}
+          </div>
+        ) : (
+          <div className="eval-score-text eval-score-black">
+            {clampedScore.toFixed(1)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="app-container">
       <div className="game-layout">
         <div className="board-container">
-          <Chessboard
-            options={{
-              position: gameState.fen,
-              boardOrientation: myColor === 'black' ? 'black' : 'white',
-              allowDragging: false
-            }}
-          />
+          <EvalBar score={gameState.evaluation} />
+          <div style={{ flex: 1 }}>
+            <Chessboard
+              options={{
+                position: gameState.fen,
+                boardOrientation: myColor === 'black' ? 'black' : 'white',
+                allowDragging: false
+              }}
+            />
+          </div>
         </div>
 
         <div className="sidebar">
@@ -153,7 +188,12 @@ export default function App() {
               </div>
             )}
             
-            <button className="btn btn-secondary" style={{ marginTop: '2rem', display: 'flex', justifyContent: 'center', alignItems: 'center' }} onClick={handleExportPGN}>
+            <button className="btn btn-secondary" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'center', alignItems: 'center', borderColor: '#eab308', color: '#eab308' }} onClick={() => startSimulation(TEST_PGN)}>
+              <Sword size={20} style={{ marginRight: '8px' }} />
+              Simulate PGN (Deep Blue vs Kasparov)
+            </button>
+
+            <button className="btn btn-secondary" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'center', alignItems: 'center' }} onClick={handleExportPGN}>
               <Download size={20} style={{ marginRight: '8px' }} />
               Export PGN Snapshot
             </button>
