@@ -3,11 +3,14 @@ import chess
 import chess.engine
 import time
 import uuid
+import os
 from typing import Callable, Optional, List
 
 from .state import GameState, GamePhase, PlayerColor, PlayerState, GamePublicState
 from .rules import LegalMoveStore
 from app.llm.gemini_selector import GeminiMoveSelector
+from app.llm.local_selector import LocalMoveSelector
+from app.llm.ollama_selector import OllamaMoveSelector
 from .pgn_helper import parse_pgn_moves
 
 class Game:
@@ -26,7 +29,16 @@ class Game:
         self.prompt_deadline: Optional[float] = None
         self.broadcast_callback = broadcast_callback
         
-        self._llm_selector = GeminiMoveSelector()
+        llm_mode = os.environ.get("LLM_MODE", "gemini")
+        if llm_mode == "local":
+            self._llm_selector = LocalMoveSelector(lambda: getattr(self, 'engine', None))
+        elif llm_mode == "ollama":
+            model = os.environ.get("OLLAMA_MODEL", "llama3")
+            fallback = LocalMoveSelector(lambda: getattr(self, 'engine', None))
+            self._llm_selector = OllamaMoveSelector(model=model, fallback_selector=fallback)
+        else:
+            self._llm_selector = GeminiMoveSelector()
+            
         self._loop_task: Optional[asyncio.Task] = None
         self.end_reason: Optional[str] = None
         self.pgn_headers = {}
@@ -156,11 +168,13 @@ class Game:
             await self._evaluate()
             
             await self.broadcast()
-            await asyncio.sleep(2) # Sleep for a bit so frontend can animate
+            
+            if not os.environ.get("SIMULATION_MODE"):
+                await asyncio.sleep(2) # Sleep for a bit so frontend can animate
         
     async def _evaluate(self):
         """Update the board evaluation using Stockfish."""
-        if not self.engine or self.board.is_game_over():
+        if not self.engine or self.board.is_game_over() or os.environ.get("SIMULATION_MODE"):
             return
             
         try:
