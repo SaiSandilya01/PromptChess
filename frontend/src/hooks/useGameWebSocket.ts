@@ -59,5 +59,14 @@ export function useGameWebSocket() {
     }
   }, [socket]);
 
-  return { findMatch, gameState, myColor, status, submitPrompt, clientId };
+  const startSimulation = useCallback((pgn: string) => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        type: 'start_simulation',
+        payload: { pgn }
+      }));
+    }
+  }, [socket]);
+
+  return { findMatch, gameState, myColor, status, submitPrompt, startSimulation, clientId };
 }

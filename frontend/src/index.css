@@ -58,6 +58,7 @@ body {
   font-size: 3rem;
   margin-bottom: 0.5rem;
   background: linear-gradient(to right, #3b82f6, #8b5cf6);
+  background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -98,16 +99,78 @@ body {
   gap: 3rem;
   width: 100%;
   max-width: 1200px;
+  align-items: flex-start;
 }
 
 .board-container {
   flex: 1;
-  max-width: 600px;
+  max-width: 650px;
   background: var(--glass-bg);
-  padding: 1rem;
+  padding: 1.5rem;
   border-radius: 12px;
   border: 1px solid var(--glass-border);
   box-shadow: 0 20px 40px -10px rgba(0,0,0,0.5);
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start; /* Keep board and bar at top */
+}
+
+.board-wrapper {
+  flex: 1;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  max-width: 650px;
+}
+
+.eval-bar-container {
+  width: 30px;
+  background: #403d39;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  /* Matching board height via aspect ratio if possible, or fallback */
+  height: auto;
+  min-height: 400px;
+  aspect-ratio: 1 / 15; /* Approximate height of 8 squares */
+  align-self: center;
+}
+
+.eval-bar-fill {
+  width: 100%;
+  transition: height 0.5s ease-in-out;
+}
+
+.eval-bar-black {
+  background: #262421;
+}
+
+.eval-bar-white {
+  background: #ffffff;
+  flex-grow: 1;
+}
+
+.eval-score-text {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.eval-score-white {
+  bottom: 8px;
+  color: #262421;
+}
+
+.eval-score-black {
+  top: 8px;
+  color: #ffffff;
 }
 
 .sidebar {
