@@ -60,10 +60,22 @@ export default function App() {
   };
 
   const handleExportPGN = () => {
-    // Generate simple PGN locally using chess.js
-    const chess = new Chess(gameState.fen);
-    chess.header('White', gameState.white_player?.id || 'Player 1', 'Black', gameState.black_player?.id || 'Player 2', 'Event', 'PromptChess Match');
-    const blob = new Blob([chess.pgn()], { type: 'text/plain' });
+    let pgnText = gameState.pgn || '';
+    if (!pgnText.trim()) {
+      const chess = new Chess();
+      for (const uci of gameState.move_history ?? []) {
+        const from = uci.slice(0, 2);
+        const to = uci.slice(2, 4);
+        const promotion = uci.length > 4 ? uci[4] : undefined;
+        chess.move({ from, to, promotion });
+      }
+      chess.header('White', gameState.white_player?.id || 'Player 1');
+      chess.header('Black', gameState.black_player?.id || 'Player 2');
+      chess.header('Event', 'PromptChess Match');
+      pgnText = chess.pgn();
+    }
+
+    const blob = new Blob([pgnText], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

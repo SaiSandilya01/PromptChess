@@ -1,6 +1,7 @@
 import asyncio
 import chess
 import chess.engine
+import chess.pgn
 import time
 import uuid
 import os
@@ -46,6 +47,7 @@ class Game:
         self.evaluation = 0.0
         self.pgn_moves: List[str] = []
         self.current_move_index = 0
+        self.move_history: List[str] = []
         
         # Initialize Stockfish engine (Async)
         self.engine = None
@@ -155,11 +157,13 @@ class Game:
                 move = chess.Move.from_uci(move_uci)
                 if move in self.board.legal_moves:
                     self.board.push(move)
+                    self.move_history.append(move.uci())
                     self.legal_moves_store.update_moves(self.board)
                 else:
                     # Fallback to a legal move if PGN somehow fails or is invalid
                     move = next(iter(self.board.legal_moves))
                     self.board.push(move)
+                    self.move_history.append(move.uci())
                     self.legal_moves_store.update_moves(self.board)
             except Exception as e:
                 print(f"Error applying move {move_uci}: {e}")
@@ -204,6 +208,19 @@ class Game:
         if self.black_player and self.black_player.id == player_id:
             return self.black_player
         return None
+
+    def _build_pgn(self) -> str:
+        game = chess.pgn.Game()
+        game.headers["Event"] = "PromptChess Match"
+        game.headers["White"] = self.white_player.id if self.white_player else "White"
+        game.headers["Black"] = self.black_player.id if self.black_player else "Black"
+        game.headers["Result"] = self.board.result() if self.board.is_game_over() else "*"
+
+        node = game
+        for move in self.board.move_stack:
+            node = node.add_variation(move)
+
+        return str(game)
         
     def get_public_state(self) -> GamePublicState:
         turn = PlayerColor.WHITE if self.board.turn == chess.WHITE else PlayerColor.BLACK
@@ -222,9 +239,11 @@ class Game:
             white_player=self.white_player,
             black_player=self.black_player,
             last_move=last_move,
+            pgn=self._build_pgn(),
             evaluation=self.evaluation,
             end_reason=self.end_reason,
-            valid_moves=self.legal_moves_store.get_moves_list()
+            valid_moves=self.legal_moves_store.get_moves_list(),
+            move_history=self.move_history
         )
         
     async def broadcast(self):

@@ -19,7 +19,9 @@ export interface GamePublicState {
   prompt_time_remaining: number | null;
   white_player: PlayerState | null;
   black_player: PlayerState | null;
+  pgn: string;
   evaluation: number;
   end_reason: string | null;
   valid_moves: string[];
+  move_history: string[];
 }
